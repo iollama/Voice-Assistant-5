@@ -2,13 +2,17 @@
 // WiFi, mDNS, NTP
 // =====================================================================
 
+#include <esp_mac.h>
+
 static char s_ap_ssid[18] = "";   // stored so init_wifi_and_time can pass it to the display
 
 void start_soft_ap() {
   ap_mode = true;
   setAssistantState(STATE_WIFI_CONFIG);
-  uint8_t mac[6];
-  WiFi.macAddress(mac);
+  // Read the station MAC from eFuse, not WiFi.macAddress(): right after WiFi.mode()
+  // the interface may not have its MAC yet, and the AP comes up as VOICE-AGENT-0000.
+  uint8_t mac[6] = {0};
+  esp_read_mac(mac, ESP_MAC_WIFI_STA);
   snprintf(s_ap_ssid, sizeof(s_ap_ssid), "VOICE-AGENT-%02X%02X", mac[4], mac[5]);
   WiFi.softAP(s_ap_ssid);
   IPAddress ap_ip = WiFi.softAPIP();
@@ -170,9 +174,7 @@ static bool wifi_try_slot(int idx, unsigned long budget) {
     g_wifi_active_slot = idx;
     wifi_store_mark_used(g_wifi_store, idx, 0);  // epoch stamped after syncTime()
     wifi_store_persist();
-    CPRINTLN("\nWiFi Connected!");
-    CPRINT("IP Address: ");
-    CPRINTLN(WiFi.localIP());
+    CPRINTLN("\nWiFi Connected!");   // IP + mDNS name are printed by setupMDNS()
 #if USE_DISPLAY
     display_boot_status("Found them!");
 #endif
@@ -324,11 +326,12 @@ static void setupMDNS() {
   if (MDNS.begin(hostname)) {
     MDNS.setInstanceName("Assistant 5");
     MDNS.addService("http", "tcp", 80);
-    CPRINT("mDNS started. Web config at: http://");
-    CPRINT(hostname);
-    CPRINTLN(".local");
+    // CPRINTF, not VPRINTF: must show even with verbose logging off.
+    CPRINTF("Connected to '%s'. IP: %s, mDNS: http://%s.local\n",
+            WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), hostname);
   } else {
-    CPRINTLN("Error setting up mDNS responder!");
+    CPRINTF("Connected to '%s'. IP: %s (mDNS failed to start)\n",
+            WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
   }
 }
 
@@ -361,9 +364,11 @@ void init_wifi_and_time() {
   wifi_store_load();
 
   if (!connectToWiFi()) {
-    CPRINTLN("Falling back to AP Config Mode.");
     WiFi.mode(WIFI_AP_STA);
     start_soft_ap();
+    // Printed after start_soft_ap(), which is what builds the hotspot name.
+    CPRINTF("Falling back to AP Config Mode. Hotspot: %s, http://%s\n",
+            s_ap_ssid, WiFi.softAPIP().toString().c_str());
     setup_web_server();
 #if USE_DISPLAY
     display_captive_portal_screen(s_ap_ssid);

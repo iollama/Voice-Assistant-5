@@ -167,10 +167,13 @@ void handle_config() {
   json += "\"showHidden\":" + String(g_show_hidden_personas ? "true" : "false") + ",";
   json += "\"volume\":"   + String((int)g_volume) + ",";
   json += "\"audioOut\":" + String((int)g_audio_output) + ",";
+#if USE_DISPLAY
   // LittleFS storage budget — the portal's "Provision default persona" preflight checks
   // the decoded frame total against fsFree before writing anything to /default.
+  // Display builds only: without a display LittleFS is neither included nor mounted.
   json += "\"fsTotal\":" + String((uint32_t)LittleFS.totalBytes()) + ",";
   json += "\"fsFree\":"  + String((uint32_t)(LittleFS.totalBytes() - LittleFS.usedBytes())) + ",";
+#endif
   json += "\"apiKeySet\":" + String(g_api_key.length() > 0 ? "true" : "false") + ",";
   json += "\"apMode\":"   + String(ap_mode ? "true" : "false") + ",";
   json += "\"ssid\":\""   + json_escape(ap_mode ? WiFi.softAPSSID() : WiFi.SSID()) + "\",";

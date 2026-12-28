@@ -41,20 +41,23 @@
 #include "config.h"
 
 // =====================================================================
-// EMOJI DISPLAY (set to 0 for serial-only mode, no display needed)
+// EMOJI DISPLAY (set to 0 for serial-only mode, no display needed, set to 1 if a screen is connected)
 // =====================================================================
-#define USE_DISPLAY 1
+#ifndef USE_DISPLAY   // the esp32s3-n16r8-nodisplay PlatformIO env sets this to 0
+#define USE_DISPLAY 1 // set to 0 if no screen is connected
+#endif
 
 #if USE_DISPLAY
 #include <Arduino_GFX_Library.h>
 #include <LittleFS.h>
-// Bundled espressif esp_qrcode API. Included here (not just from display.ino)
-// so the Arduino IDE auto-prototyper sees esp_qrcode_handle_t before it
-// inserts the forward declaration for render_qr_display_cb at the top of
-// the merged translation unit. PlatformIO doesn't need this but is unharmed
-// by it (include guard makes the duplicate include in display.ino a no-op).
-#include <qrcode.h>
 #endif
+
+// Bundled espressif esp_qrcode API. Included here (not just from display.ino)
+// so esp_qrcode_handle_t is known before the auto-generated forward
+// declaration for render_qr_display_cb. Must stay outside #if USE_DISPLAY:
+// PlatformIO emits that prototype even when display.ino is compiled out.
+// (Include guard makes the duplicate include in display.ino a no-op.)
+#include <qrcode.h>
 
 #include "esp32-hal-psram.h"
 #include "driver/i2s.h"
